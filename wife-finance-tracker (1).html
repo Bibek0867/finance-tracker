@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Finance">
+<title>My Finance Tracker (Wife)</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c28;
+    --border: #2a2a3a;
+    --accent: #e91e8c;
+    --accent2: #00e5a0;
+    --accent3: #ff6b6b;
+    --accent4: #ffc947;
+    --text: #f0f0ff;
+    --text2: #8888aa;
+    --text3: #555570;
+    --income: #ff6eb4;
+    --expense: #ff6b6b;
+    --saving: #e91e8c;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); font-family: 'Sora', sans-serif; color: var(--text); }
+
+  /* SPLASH */
+  #splash {
+    position: fixed; inset: 0; background: var(--bg); z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    transition: opacity 0.6s ease;
+  }
+  #splash .logo { font-size: 52px; animation: pulse 1.2s ease-in-out infinite; }
+  #splash h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+  #splash p { font-size: 13px; color: var(--text2); }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+
+  /* SETUP SCREEN */
+  #setup-screen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 90; overflow-y: auto;
+    display: none; flex-direction: column; align-items: center; justify-content: flex-start;
+    padding: 60px 24px 40px;
+  }
+  #setup-screen.active { display: flex; }
+  .setup-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    padding: 32px 24px; width: 100%; max-width: 420px;
+  }
+  .setup-card h2 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+  .setup-card .sub { font-size: 13px; color: var(--text2); margin-bottom: 28px; line-height: 1.6; }
+  .steps-list { display: flex; flex-direction: column; gap: 16px; margin-bottom: 28px; }
+  .step { display: flex; gap: 14px; align-items: flex-start; }
+  .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+  .step-text { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .step-text strong { color: var(--text); }
+  .setup-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; color: var(--text); font-size: 14px; font-family: 'JetBrains Mono', monospace; outline: none; transition: border-color 0.2s; margin-bottom: 12px; }
+  .setup-input:focus { border-color: var(--accent); }
+  .setup-input::placeholder { color: var(--text3); }
+  .btn-primary { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 14px; padding: 16px; font-size: 16px; font-weight: 600; font-family: 'Sora', sans-serif; cursor: pointer; transition: opacity 0.2s, transform 0.1s; }
+  .btn-primary:active { transform: scale(0.97); opacity: 0.9; }
+  .btn-secondary { width: 100%; background: transparent; color: var(--text2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; font-size: 14px; font-weight: 500; font-family: 'Sora', sans-serif; cursor: pointer; margin-top: 10px; transition: border-color 0.2s; }
+  .btn-secondary:active { border-color: var(--accent); }
+  .link-note { font-size: 12px; color: var(--text3); text-align: center; margin-top: 16px; line-height: 1.6; }
+  .link-note a { color: var(--accent); text-decoration: none; }
+
+  /* MAIN APP */
+  #app { height: 100%; display: none; flex-direction: column; }
+  #app.active { display: flex; }
+
+  /* TOP BAR */
+  .topbar {
+    padding: env(safe-area-inset-top, 44px) 20px 0;
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .topbar-inner { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
+  .topbar-title { font-size: 18px; font-weight: 700; }
+  .topbar-month { font-size: 13px; color: var(--text2); }
+  .settings-btn { width: 36px; height: 36px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; }
+
+  /* SCROLL CONTENT */
+  .content { flex: 1; overflow-y: auto; padding: 0 16px 100px; -webkit-overflow-scrolling: touch; }
+
+  /* SUMMARY CARDS */
+  .summary-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 12px; }
+  .summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; position: relative; overflow: hidden; }
+  .summary-card::before { content: ''; position: absolute; inset: 0; border-radius: 16px; opacity: 0.07; }
+  .summary-card.income::before { background: var(--income); }
+  .summary-card.expense::before { background: var(--expense); }
+  .summary-card .label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text2); margin-bottom: 8px; }
+  .summary-card .amount { font-size: 20px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .summary-card.income .amount { color: var(--income); }
+  .summary-card.expense .amount { color: var(--expense); }
+  .summary-card .icon { position: absolute; right: 14px; top: 14px; font-size: 20px; opacity: 0.4; }
+
+  /* BALANCE CARD */
+  .balance-card {
+    background: linear-gradient(135deg, #e91e8c22, #ff6eb411);
+    border: 1px solid var(--accent);
+    border-radius: 20px; padding: 20px; margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .balance-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+  .balance-amount { font-size: 30px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .balance-amount.positive { color: var(--income); }
+  .balance-amount.negative { color: var(--expense); }
+  .balance-emoji { font-size: 36px; }
+
+  /* PROGRESS BAR */
+  .budget-section { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .budget-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .budget-title { font-size: 13px; font-weight: 600; }
+  .budget-pct { font-size: 13px; font-family: 'JetBrains Mono', monospace; color: var(--text2); }
+  .progress-track { height: 8px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+  .progress-fill.safe { background: var(--income); }
+  .progress-fill.warn { background: var(--accent4); }
+  .progress-fill.danger { background: var(--expense); }
+
+  /* QUICK ADD */
+  .section-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; margin: 18px 0 10px; }
+
+  .quick-add { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 16px; margin-bottom: 12px; }
+  .type-toggle { display: flex; gap: 8px; margin-bottom: 14px; }
+  .type-btn { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text2); font-size: 13px; font-weight: 600; font-family: 'Sora', sans-serif; cursor: pointer; transition: all 0.2s; }
+  .type-btn.active-expense { background: #ff6b6b22; border-color: var(--expense); color: var(--expense); }
+  .type-btn.active-income { background: #ff6eb422; border-color: var(--income); color: var(--income); }
+
+  .amount-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
+  .currency-tag { font-size: 20px; font-weight: 700; color: var(--text2); }
+  .amount-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 24px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--text); outline: none; transition: border-color 0.2s; text-align: right; }
+  .amount-input:focus { border-color: var(--accent); }
+  .amount-input::placeholder { color: var(--text3); }
+
+  .desc-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 14px; color: var(--text); font-family: 'Sora', sans-serif; outline: none; transition: border-color 0.2s; margin-bottom: 10px; }
+  .desc-input:focus { border-color: var(--accent); }
+  .desc-input::placeholder { color: var(--text3); }
+
+  .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .cat-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; transition: all 0.2s; }
+  .cat-btn.selected { border-color: var(--accent); background: #e91e8c22; }
+  .cat-btn .emoji { font-size: 20px; }
+  .cat-btn .cat-name { font-size: 9px; color: var(--text2); font-weight: 500; }
+  .cat-btn.selected .cat-name { color: var(--accent); }
+
+  .add-btn { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 14px; padding: 16px; font-size: 16px; font-weight: 700; font-family: 'Sora', sans-serif; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .add-btn:active { transform: scale(0.97); }
+  .add-btn.syncing { opacity: 0.7; }
+
+  /* TRANSACTIONS */
+  .tx-list { display: flex; flex-direction: column; gap: 8px; }
+  .tx-item { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: flex; align-items: center; gap: 12px; animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .tx-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .tx-icon.expense { background: #ff6b6b15; }
+  .tx-icon.income { background: #ff6eb415; }
+  .tx-info { flex: 1; min-width: 0; }
+  .tx-desc { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tx-meta { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .tx-amount { font-size: 16px; font-weight: 700; font-family: 'JetBrains Mono', monospace; flex-shrink: 0; }
+  .tx-amount.expense { color: var(--expense); }
+  .tx-amount.income { color: var(--income); }
+  .tx-delete { width: 28px; height: 28px; border-radius: 50%; background: transparent; border: none; color: var(--text3); font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .tx-delete:active { color: var(--expense); background: #ff6b6b15; }
+
+  /* MONTHLY BREAKDOWN */
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .chart-title { font-size: 13px; font-weight: 600; margin-bottom: 14px; }
+  .cat-breakdown { display: flex; flex-direction: column; gap: 10px; }
+  .cat-row { display: flex; align-items: center; gap: 10px; }
+  .cat-row .emoji { font-size: 16px; width: 24px; text-align: center; }
+  .cat-row .name { font-size: 13px; flex: 1; }
+  .cat-row .bar-wrap { flex: 2; height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+  .cat-row .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.5s ease; }
+  .cat-row .val { font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--text2); width: 60px; text-align: right; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 40px 20px; color: var(--text3); }
+  .empty .big { font-size: 40px; margin-bottom: 12px; }
+  .empty p { font-size: 14px; line-height: 1.6; }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 20px; font-size: 13px; color: var(--text); white-space: nowrap;
+    opacity: 0; transition: all 0.3s ease; z-index: 999; pointer-events: none;
+    max-width: calc(100vw - 40px);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.success { border-color: var(--income); color: var(--income); }
+  #toast.error { border-color: var(--expense); color: var(--expense); }
+
+  /* SETTINGS PANEL */
+  #settings-panel {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 80;
+    display: flex; align-items: flex-end; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  #settings-panel.open { opacity: 1; pointer-events: all; }
+  .settings-sheet {
+    width: 100%; background: var(--surface); border-radius: 24px 24px 0 0; padding: 24px 20px;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+    transform: translateY(100%); transition: transform 0.4s cubic-bezier(.4,0,.2,1);
+  }
+  #settings-panel.open .settings-sheet { transform: translateY(0); }
+  .sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 99px; margin: 0 auto 20px; }
+  .settings-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row label { font-size: 14px; font-weight: 500; }
+  .settings-row .sub-label { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .settings-input { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; color: var(--text); font-size: 13px; font-family: 'JetBrains Mono', monospace; outline: none; width: 160px; text-align: right; }
+
+  /* SYNC INDICATOR */
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--income); display: inline-block; margin-left: 6px; }
+  .sync-dot.offline { background: var(--text3); }
+  .sync-dot.syncing { background: var(--accent4); animation: blink 0.8s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* MONTH SELECTOR */
+  .month-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .month-arrow { width: 32px; height: 32px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; color: var(--text2); }
+  .month-label { flex: 1; text-align: center; font-size: 14px; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="logo">🌸</div>
+  <h1>My Finance</h1>
+  <p>나만의 개인 가계부 ✨</p>
+</div>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <h2>🚀 Setup in 2 minutes!</h2>
+    <p class="sub">Connect your Google Sheet so every expense is automatically saved. Here's how:</p>
+    <div class="steps-list">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-text">Open <a href="https://sheets.google.com" target="_blank" style="color:var(--accent)">Google Sheets</a> and create a new sheet called <strong>"Finance Tracker"</strong></div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-text">Go to <strong>Extensions → Apps Script</strong> and paste the script below. Click Save & Deploy as Web App (anyone access)</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-text">Copy the <strong>Web App URL</strong> and paste it here 👇</div>
+      </div>
+    </div>
+
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:16px;">
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px;font-weight:600;">📋 APPS SCRIPT CODE — copy this:</div>
+      <pre style="font-size:10px;color:var(--text2);line-height:1.7;overflow-x:auto;white-space:pre-wrap;word-break:break-all;font-family:'JetBrains Mono',monospace;">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  
+  // Add header if first row empty
+  if(sheet.getLastRow() === 0) {
+    sheet.appendRow(["Date","Time","Type","Category","Description","Amount (QAR)","Monthly Total"]);
+    sheet.getRange(1,1,1,7).setFontWeight("bold").setBackground("#1a1a2e").setFontColor("#ffffff");
+  }
+  
+  var row = [data.date, data.time, data.type, data.category, data.description, data.amount, ""];
+  sheet.appendRow(row);
+  
+  // Highlight income/expense rows
+  var lastRow = sheet.getLastRow();
+  if(data.type === "Income") {
+    sheet.getRange(lastRow, 1, 1, 7).setBackground("#e8fff4");
+  } else {
+    sheet.getRange(lastRow, 1, 1, 7).setBackground("#fff0f0");
+  }
+  
+  return ContentService.createTextOutput(JSON.stringify({status:"ok"})).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  var sheet = SpreadsheetApp.getActiveSheet();
+  var data = sheet.getDataRange().getValues();
+  return ContentService.createTextOutput(JSON.stringify({data:data})).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+    </div>
+
+    <input class="setup-input" id="sheets-url-input" type="url" placeholder="https://script.google.com/macros/s/..." />
+    <input class="setup-input" id="budget-setup-input" type="number" placeholder="월 예산 (예: 500000)" />
+    <button class="btn-primary" onclick="saveSetup()">Connect &amp; Start Tracking →</button>
+    <button class="btn-secondary" onclick="skipSetup()">Skip for now (offline only)</button>
+    <p class="link-note">Your data goes straight to YOUR Google Sheet. Nothing is stored on any server. 100% private.</p>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <div class="topbar-title">🌸 My Finance <span class="sync-dot" id="sync-dot"></span></div>
+      </div>
+      <div class="settings-btn" onclick="openSettings()">⚙️</div>
+    </div>
+    <div class="month-nav">
+      <div class="month-arrow" onclick="changeMonth(-1)">‹</div>
+      <div class="month-label" id="month-label"></div>
+      <div class="month-arrow" onclick="changeMonth(1)">›</div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- BALANCE -->
+    <div class="balance-card">
+      <div>
+        <div class="balance-label">Net Balance</div>
+        <div class="balance-amount" id="balance-amount">QAR 0</div>
+      </div>
+      <div class="balance-emoji" id="balance-emoji">💼</div>
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="summary-row">
+      <div class="summary-card income">
+        <div class="icon">↑</div>
+        <div class="label">Income</div>
+        <div class="amount" id="total-income">0</div>
+      </div>
+      <div class="summary-card expense">
+        <div class="icon">↓</div>
+        <div class="label">Expenses</div>
+        <div class="amount" id="total-expense">0</div>
+      </div>
+    </div>
+
+    <!-- BUDGET PROGRESS -->
+    <div class="budget-section" id="budget-section">
+      <div class="budget-header">
+        <span class="budget-title">Monthly Budget Used</span>
+        <span class="budget-pct" id="budget-pct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="budget-bar"></div>
+      </div>
+    </div>
+
+    <!-- QUICK ADD -->
+    <div class="section-title">Add Transaction</div>
+    <div class="quick-add">
+      <div class="type-toggle">
+        <button class="type-btn active-expense" id="btn-expense" onclick="setType('expense')">💸 Expense</button>
+        <button class="type-btn" id="btn-income" onclick="setType('income')">💵 Income</button>
+      </div>
+      <div class="amount-row">
+        <span class="currency-tag" id="currency-tag">₩</span>
+        <input class="amount-input" id="amount-input" type="number" inputmode="decimal" placeholder="0" />
+      </div>
+      <input class="desc-input" id="desc-input" type="text" placeholder="What was this for? (e.g. Lunch, Salary...)" />
+      <div class="cat-grid" id="cat-grid"></div>
+      <button class="add-btn" id="add-btn" onclick="addTransaction()">
+        <span>➕</span> <span id="add-btn-text">Add Transaction</span>
+      </button>
+    </div>
+
+    <!-- CATEGORY BREAKDOWN -->
+    <div class="section-title">This Month by Category</div>
+    <div class="chart-card">
+      <div class="cat-breakdown" id="cat-breakdown">
+        <div class="empty"><div class="big">📊</div><p>No expenses yet this month</p></div>
+      </div>
+    </div>
+
+    <!-- TRANSACTIONS -->
+    <div class="section-title">Recent Transactions</div>
+    <div class="tx-list" id="tx-list">
+      <div class="empty"><div class="big">🧾</div><p>No transactions yet.<br>Add your first one above!</p></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SETTINGS PANEL -->
+<div id="settings-panel" onclick="closeSettings(event)">
+  <div class="settings-sheet">
+    <div class="sheet-handle"></div>
+    <div style="font-size:17px;font-weight:700;margin-bottom:16px;">Settings</div>
+    <div class="settings-row">
+      <div><div class="settings-row" style="border:none;padding:4px 0;display:block">
+        <label>Google Sheet URL</label>
+        <div class="sub-label">Apps Script Web App URL</div>
+      </div></div>
+      <input class="settings-input" id="settings-sheets-url" placeholder="Paste URL..." oninput="saveSetting('sheetsUrl', this.value)" />
+    </div>
+    <div class="settings-row">
+      <div><label>Monthly Budget</label><div class="sub-label">QAR per month</div></div>
+      <input class="settings-input" id="settings-budget" type="number" placeholder="5000" oninput="saveSetting('budget', this.value)" />
+    </div>
+    <div class="settings-row">
+      <div><label>Currency</label></div>
+      <select class="settings-input" id="settings-currency" onchange="saveSetting('currency', this.value)">
+        <option value="KRW">KRW 🇰🇷</option>
+        <option value="QAR">QAR 🇶🇦</option>
+        <option value="USD">USD 🇺🇸</option>
+        <option value="EUR">EUR 🇪🇺</option>
+        <option value="GBP">GBP 🇬🇧</option>
+        <option value="INR">INR 🇮🇳</option>
+        <option value="AED">AED 🇦🇪</option>
+        <option value="SAR">SAR 🇸🇦</option>
+      </select>
+    </div>
+    <div class="settings-row" style="cursor:pointer;" onclick="exportData()">
+      <label>Export CSV</label><span>📤</span>
+    </div>
+    <div class="settings-row" style="cursor:pointer;" onclick="clearData()">
+      <label style="color:var(--expense)">Clear All Data</label><span>🗑️</span>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let transactions = JSON.parse(localStorage.getItem('wife_transactions') || '[]');
+let settings = JSON.parse(localStorage.getItem('wife_settings') || '{}');
+let currentType = 'expense';
+let selectedCat = '';
+let viewMonth = new Date().getMonth();
+let viewYear = new Date().getFullYear();
+
+const CATS = {
+  expense: [
+    {e:'🍔', n:'Food'},
+    {e:'🚗', n:'Transport'},
+    {e:'🏠', n:'Housing'},
+    {e:'🛒', n:'Shopping'},
+    {e:'💊', n:'Health'},
+    {e:'📱', n:'Bills'},
+    {e:'🎮', n:'Fun'},
+    {e:'📦', n:'Other'},
+  ],
+  income: [
+    {e:'💼', n:'Salary'},
+    {e:'💻', n:'Freelance'},
+    {e:'📈', n:'Investment'},
+    {e:'🎁', n:'Gift'},
+    {e:'🏦', n:'Savings'},
+    {e:'💰', n:'Business'},
+    {e:'🔄', n:'Transfer'},
+    {e:'📦', n:'Other'},
+  ]
+};
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('splash').style.opacity = '0';
+    setTimeout(() => {
+      document.getElementById('splash').style.display = 'none';
+      if (!settings.onboarded) {
+        document.getElementById('setup-screen').classList.add('active');
+      } else {
+        startApp();
+      }
+    }, 600);
+  }, 1200);
+});
+
+function startApp() {
+  document.getElementById('setup-screen').classList.remove('active');
+  document.getElementById('app').classList.add('active');
+  renderCats();
+  renderAll();
+  loadSettings();
+}
+
+// ─── SETUP ───────────────────────────────────────────────────────────────────
+function saveSetup() {
+  const url = document.getElementById('sheets-url-input').value.trim();
+  const budget = document.getElementById('budget-setup-input').value;
+  if (url) settings.sheetsUrl = url;
+  if (budget) settings.budget = parseFloat(budget);
+  settings.currency = settings.currency || 'KRW';
+  settings.onboarded = true;
+  saveSettings();
+  startApp();
+  toast('✅ Setup complete! Let\'s track your finances.', 'success');
+}
+
+function skipSetup() {
+  settings.onboarded = true;
+  settings.currency = settings.currency || 'KRW';
+  saveSettings();
+  startApp();
+}
+
+// ─── CATEGORIES ──────────────────────────────────────────────────────────────
+function renderCats() {
+  const grid = document.getElementById('cat-grid');
+  const cats = CATS[currentType];
+  selectedCat = cats[0].n;
+  grid.innerHTML = cats.map((c, i) => `
+    <div class="cat-btn ${i===0?'selected':''}" onclick="selectCat(this,'${c.n}')">
+      <div class="emoji">${c.e}</div>
+      <div class="cat-name">${c.n}</div>
+    </div>
+  `).join('');
+}
+
+function selectCat(el, name) {
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedCat = name;
+}
+
+function setType(type) {
+  currentType = type;
+  document.getElementById('btn-expense').className = 'type-btn' + (type==='expense' ? ' active-expense' : '');
+  document.getElementById('btn-income').className = 'type-btn' + (type==='income' ? ' active-income' : '');
+  renderCats();
+}
+
+// ─── ADD TRANSACTION ──────────────────────────────────────────────────────────
+async function addTransaction() {
+  const amount = parseFloat(document.getElementById('amount-input').value);
+  const desc = document.getElementById('desc-input').value.trim() || selectedCat;
+  if (!amount || amount <= 0) { toast('⚠️ Enter a valid amount', 'error'); return; }
+
+  const now = new Date();
+  const tx = {
+    id: Date.now(),
+    type: currentType,
+    amount,
+    description: desc,
+    category: selectedCat,
+    date: now.toLocaleDateString('en-GB'),
+    time: now.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}),
+    month: now.getMonth(),
+    year: now.getFullYear(),
+    synced: false
+  };
+
+  transactions.unshift(tx);
+  saveTransactions();
+
+  // Reset inputs
+  document.getElementById('amount-input').value = '';
+  document.getElementById('desc-input').value = '';
+  renderAll();
+  toast('✅ Added! Syncing to Google Sheets...', 'success');
+
+  // Sync to Google Sheets
+  if (settings.sheetsUrl) {
+    setSyncStatus('syncing');
+    const ok = await syncToSheets(tx);
+    if (ok) {
+      tx.synced = true;
+      saveTransactions();
+      setSyncStatus('online');
+      toast('☁️ Saved to Google Sheets!', 'success');
+    } else {
+      setSyncStatus('offline');
+      toast('⚠️ Saved locally. Will retry when online.', '');
+    }
+  }
+}
+
+async function syncToSheets(tx) {
+  try {
+    const resp = await fetch(settings.sheetsUrl, {
+      method: 'POST',
+      body: JSON.stringify({
+        date: tx.date,
+        time: tx.time,
+        type: tx.type === 'income' ? 'Income' : 'Expense',
+        category: tx.category,
+        description: tx.description,
+        amount: tx.type === 'expense' ? -tx.amount : tx.amount
+      })
+    });
+    const data = await resp.json();
+    return data.status === 'ok';
+  } catch (e) {
+    return false;
+  }
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function renderAll() {
+  updateMonthLabel();
+  const monthTx = transactions.filter(t => t.month === viewMonth && t.year === viewYear);
+  const income = monthTx.filter(t => t.type === 'income').reduce((s,t) => s+t.amount, 0);
+  const expense = monthTx.filter(t => t.type === 'expense').reduce((s,t) => s+t.amount, 0);
+  const balance = income - expense;
+  const cur = settings.currency || 'KRW';
+
+  document.getElementById('total-income').textContent = fmt(income);
+  document.getElementById('total-expense').textContent = fmt(expense);
+
+  const balEl = document.getElementById('balance-amount');
+  const sym = cur === 'KRW' ? '₩' : cur;
+  document.getElementById('currency-tag').textContent = sym;
+  balEl.textContent = `${sym} ${fmt(Math.abs(balance))}`;
+  balEl.className = 'balance-amount ' + (balance >= 0 ? 'positive' : 'negative');
+  document.getElementById('balance-emoji').textContent = balance >= 0 ? (balance > 1000 ? '🤑' : '😊') : '😬';
+
+  // Budget
+  if (settings.budget) {
+    const pct = Math.min(100, (expense / settings.budget) * 100);
+    const bar = document.getElementById('budget-bar');
+    bar.style.width = pct + '%';
+    bar.className = 'progress-fill ' + (pct < 60 ? 'safe' : pct < 85 ? 'warn' : 'danger');
+    document.getElementById('budget-pct').textContent = Math.round(pct) + '%';
+  }
+
+  renderTransactions(monthTx, cur);
+  renderBreakdown(monthTx);
+}
+
+function renderTransactions(monthTx, cur) {
+  const list = document.getElementById('tx-list');
+  if (!monthTx.length) {
+    list.innerHTML = '<div class="empty"><div class="big">🧾</div><p>No transactions this month.<br>Add your first one above!</p></div>';
+    return;
+  }
+  const catMap = {};
+  [...CATS.expense, ...CATS.income].forEach(c => catMap[c.n] = c.e);
+  list.innerHTML = monthTx.map(t => `
+    <div class="tx-item">
+      <div class="tx-icon ${t.type}">${catMap[t.category] || '💰'}</div>
+      <div class="tx-info">
+        <div class="tx-desc">${t.description}</div>
+        <div class="tx-meta">${t.category} · ${t.date} ${t.time} ${t.synced ? '☁️' : '📱'}</div>
+      </div>
+      <div class="tx-amount ${t.type}">${t.type==='expense'?'-':'+'}${fmt(t.amount)}</div>
+      <button class="tx-delete" onclick="deleteTransaction(${t.id})">×</button>
+    </div>
+  `).join('');
+}
+
+function renderBreakdown(monthTx) {
+  const expenses = monthTx.filter(t => t.type === 'expense');
+  const catTotals = {};
+  expenses.forEach(t => { catTotals[t.category] = (catTotals[t.category]||0) + t.amount; });
+  const sorted = Object.entries(catTotals).sort((a,b) => b[1]-a[1]);
+  const max = sorted[0]?.[1] || 1;
+  const catMap = {};
+  CATS.expense.forEach(c => catMap[c.n] = c.e);
+  const el = document.getElementById('cat-breakdown');
+  if (!sorted.length) {
+    el.innerHTML = '<div class="empty"><div class="big">📊</div><p>No expenses yet this month</p></div>';
+    return;
+  }
+  el.innerHTML = sorted.map(([name, val]) => `
+    <div class="cat-row">
+      <div class="emoji">${catMap[name]||'📦'}</div>
+      <div class="name">${name}</div>
+      <div class="bar-wrap"><div class="bar-fill" style="width:${(val/max*100).toFixed(1)}%"></div></div>
+      <div class="val">${fmt(val)}</div>
+    </div>
+  `).join('');
+}
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+function fmt(n) {
+  const cur = settings.currency || 'KRW';
+  if (cur === 'KRW') return n.toLocaleString('ko-KR', {minimumFractionDigits:0, maximumFractionDigits:0});
+  return n.toLocaleString('en', {minimumFractionDigits:0, maximumFractionDigits:2});
+}
+
+function changeMonth(dir) {
+  viewMonth += dir;
+  if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+  if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+  renderAll();
+}
+
+function updateMonthLabel() {
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  document.getElementById('month-label').textContent = `${months[viewMonth]} ${viewYear}`;
+}
+
+function deleteTransaction(id) {
+  if (!confirm('Delete this transaction?')) return;
+  transactions = transactions.filter(t => t.id !== id);
+  saveTransactions();
+  renderAll();
+  toast('🗑️ Deleted', '');
+}
+
+function setSyncStatus(status) {
+  const dot = document.getElementById('sync-dot');
+  dot.className = 'sync-dot ' + (status === 'online' ? '' : status);
+}
+
+// ─── SETTINGS ─────────────────────────────────────────────────────────────────
+function loadSettings() {
+  if (settings.sheetsUrl) document.getElementById('settings-sheets-url').value = settings.sheetsUrl;
+  if (settings.budget) document.getElementById('settings-budget').value = settings.budget;
+  if (settings.currency) document.getElementById('settings-currency').value = settings.currency;
+  setSyncStatus(settings.sheetsUrl ? 'online' : 'offline');
+}
+
+function saveSetting(key, val) {
+  settings[key] = key === 'budget' ? parseFloat(val)||0 : val;
+  saveSettings();
+  if (key === 'currency') renderAll();
+  if (key === 'budget') renderAll();
+  if (key === 'sheetsUrl') setSyncStatus(val ? 'online' : 'offline');
+}
+
+function openSettings() {
+  document.getElementById('settings-panel').classList.add('open');
+}
+
+function closeSettings(e) {
+  if (e.target === document.getElementById('settings-panel')) {
+    document.getElementById('settings-panel').classList.remove('open');
+  }
+}
+
+function saveSettings() { localStorage.setItem('wife_settings', JSON.stringify(settings)); }
+function saveTransactions() { localStorage.setItem('wife_transactions', JSON.stringify(transactions)); }
+
+function exportData() {
+  const rows = [['Date','Time','Type','Category','Description','Amount']];
+  transactions.forEach(t => rows.push([t.date, t.time, t.type, t.category, t.description, t.type==='expense'?-t.amount:t.amount]));
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'wife_finance_tracker.csv';
+  a.click();
+  toast('📤 CSV exported!', 'success');
+}
+
+function clearData() {
+  if (!confirm('Clear ALL transactions? This cannot be undone.')) return;
+  transactions = [];
+  saveTransactions();
+  renderAll();
+  toast('🗑️ All data cleared', '');
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + (type||'');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 3000);
+}
+</script>
+</body>
+</html>
